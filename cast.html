@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cast</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(async () => {
+  const id = new URLSearchParams(location.search).get('id') || 'assaf-screen-99';
+  const stream = await navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: { ideal: 20, max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
+    audio: false
+  });
+  const peer = new Peer(id);
+  peer.on('open', pid => { document.title = 'CAST:' + pid; });
+  peer.on('call', call => { call.answer(stream); });
+  peer.on('error', e => { document.title = 'ERR:' + e.type; });
+})();
+</script>
