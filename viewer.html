@@ -1,28 +1,43 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>viewer</title>
-<style>body{margin:0;background:#000;color:#fff}video{width:100vw;height:100vh;object-fit:contain}</style>
-<input id="id" value="assaf-screen-99" style="position:fixed;top:8px;left:8px;z-index:9;width:180px">
-<button onclick="connect()" style="position:fixed;top:8px;left:200px;z-index:9">Connect</button>
-<video id="v" autoplay playsinline muted></video>
+<style>
+  body{margin:0;background:#000;color:#fff;font-family:sans-serif}
+  video{width:100vw;height:100vh;object-fit:contain}
+  .bar{position:fixed;top:8px;left:8px;z-index:9;display:flex;gap:8px;align-items:center}
+  #status{position:fixed;bottom:8px;left:8px;background:rgba(0,0,0,.7);padding:6px 10px;font-size:14px}
+</style>
+<div class="bar">
+  <input id="id" value="assaf-screen-99" style="width:220px">
+  <button onclick="connect()">Connect</button>
+</div>
+<video id="v" autoplay playsinline></video>
+<div id="status">מוכן</div>
+
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 let peer;
+const statusEl = document.getElementById('status');
+function setStatus(m){ statusEl.textContent = m; console.log(m); }
+
 function connect() {
   if (peer) peer.destroy();
   const id = document.getElementById('id').value.trim();
+  setStatus('מתחבר ל-' + id + ' ...');
   peer = new Peer();
   peer.on('open', () => {
-    const c = document.createElement('canvas');
-    c.width = 16; c.height = 16;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000'; ctx.fillRect(0,0,16,16);
+    const c = document.createElement('canvas'); c.width=16; c.height=16;
+    c.getContext('2d').fillRect(0,0,16,16);
     const dummy = c.captureStream(1);
     const call = peer.call(id, dummy);
+    setStatus('ממתין לזרם...');
     call.on('stream', remote => {
       document.getElementById('v').srcObject = remote;
+      setStatus('מקבל שידור חי!');
     });
+    call.on('error', e => setStatus('Call error: ' + e));
   });
+  peer.on('error', e => setStatus('Peer error: ' + e.type + ' - ' + (e.message||'')));
 }
 connect();
 </script>
