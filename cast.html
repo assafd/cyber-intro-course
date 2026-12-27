@@ -1,17 +1,77 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>cast</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; background:#111; color:#eee; }
+  button { font-size: 18px; padding: 10px 20px; cursor: pointer; }
+  #status { margin-top: 16px; white-space: pre-wrap; }
+  #myid { font-size: 24px; font-weight: bold; color: #4f4; }
+  video { max-width: 360px; max-height: 240px; border: 1px solid #444; margin-top: 10px; }
+</style>
+<h2>Screen Caster</h2>
+<button id="btn">1. לחץ כאן להתחלת שיתוף מסך</button>
+<p>Peer ID: <span id="myid">...</span></p>
+<div id="status">ממתין ללחיצה...</div>
+<video id="local" autoplay muted playsinline></video>
+
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-(async () => {
-  const id = new URLSearchParams(location.search).get('id') || 'assaf-screen-99';
-  const stream = await navigator.mediaDevices.getDisplayMedia({
-    video: { frameRate: { ideal: 20, max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
-    audio: false
-  });
-  const peer = new Peer(id);
-  peer.on('open', pid => { document.title = 'CAST:' + pid; });
-  peer.on('call', call => { call.answer(stream); });
-  peer.on('error', e => { document.title = 'ERR:' + e.type; });
-})();
+const statusEl = document.getElementById('status');
+const idEl = document.getElementById('myid');
+const btn = document.getElementById('btn');
+const localVideo = document.getElementById('local');
+
+function setStatus(msg) { statusEl.textContent = msg; console.log(msg); }
+
+btn.onclick = async () => {
+  try {
+    btn.disabled = true;
+    setStatus('מבקש לכידת מסך...');
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 20, max: 30 } },
+      audio: false
+    });
+    localVideo.srcObject = stream;
+    stream.getVideoTracks()[0].onended = () => setStatus('השיתוף הופסק על ידי המשתמש.');
+
+    setStatus('המסך נלכד. מתחבר ל-PeerJS...');
+    const urlId = new URLSearchParams(location.search).get('id');
+    const baseId = urlId || 'assaf-screen-99';
+
+    const createPeer = (id) => new Promise((resolve, reject) => {
+      const p = new Peer(id);
+      p.on('open', pid => {
+        p.on('call', call => {
+          setStatus('הצופה התחבר! עונה לשיחה...');
+          call.answer(stream);
+          call.on('close', () => setStatus('הצופה התנתק. עדיין משדר... ID: ' + pid));
+        });
+        resolve({ peer: p, pid });
+      });
+      p.on('error', err => {
+        if (err.type === 'unavailable-id') reject(err);
+        else setStatus('Peer error: ' + err.type + ' - ' + (err.message || ''));
+      });
+    });
+
+    let peerObj;
+    try {
+      peerObj = await createPeer(baseId);
+    } catch (e) {
+      const rand = 'cast-' + Math.random().toString(36).slice(2, 8);
+      setStatus('ID ' + baseId + ' תפוס, יוצר ID חדש: ' + rand);
+      peerObj = await createPeer(rand);
+    }
+
+    const { pid } = peerObj;
+    idEl.textContent = pid;
+    document.title = 'CAST:' + pid;
+    setStatus('מוכן! העתק את ה-ID אל הצופה: ' + pid);
+
+  } catch (err) {
+    setStatus('שגיאה: ' + err.name + ' - ' + err.message);
+    btn.disabled = false;
+    console.error(err);
+  }
+};
 </script>
