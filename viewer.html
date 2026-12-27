@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>viewer</title>
+<style>body{margin:0;background:#000;color:#fff}video{width:100vw;height:100vh;object-fit:contain}</style>
+<input id="id" value="assaf-screen-99" style="position:fixed;top:8px;left:8px;z-index:9;width:180px">
+<button onclick="connect()" style="position:fixed;top:8px;left:200px;z-index:9">Connect</button>
+<video id="v" autoplay playsinline muted></video>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+let peer;
+function connect() {
+  if (peer) peer.destroy();
+  const id = document.getElementById('id').value.trim();
+  peer = new Peer();
+  peer.on('open', () => {
+    const c = document.createElement('canvas');
+    c.width = 16; c.height = 16;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000'; ctx.fillRect(0,0,16,16);
+    const dummy = c.captureStream(1);
+    const call = peer.call(id, dummy);
+    call.on('stream', remote => {
+      document.getElementById('v').srcObject = remote;
+    });
+  });
+}
+connect();
+</script>
